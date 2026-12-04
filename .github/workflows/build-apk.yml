@@ -44,6 +44,34 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Align Java and Kotlin JVM targets
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("app/build.gradle.kts")
+          if not p.is_file():
+              raise SystemExit(f"Expected Gradle Kotlin build file not found: {p}")
+
+          source = p.read_text()
+          marker = "// CI: align Java and Kotlin JVM targets"
+          if marker not in source:
+              source += """
+
+          // CI: align Java and Kotlin JVM targets
+          tasks.withType<JavaCompile>().configureEach {
+              sourceCompatibility = "17"
+              targetCompatibility = "17"
+          }
+
+          tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+              kotlinOptions.jvmTarget = "17"
+          }
+          """
+              p.write_text(source)
+          PY
+
       - name: Build APK
         working-directory: ${{ steps.project.outputs.dir }}
         run: gradle --no-daemon assembleDebug
